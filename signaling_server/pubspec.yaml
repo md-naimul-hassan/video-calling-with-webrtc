@@ -1,0 +1,12 @@
+name: callink_signaling
+description: Lightweight WebSocket signaling server for CallLink WebRTC calls.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  shelf: ^1.4.2
+  shelf_web_socket: ^2.0.1
+  web_socket_channel: ^3.0.3
