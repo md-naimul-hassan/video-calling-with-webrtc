@@ -1,0 +1,18 @@
+{
+  "name": "calllink-signaling-server",
+  "version": "1.0.0",
+  "description": "WebRTC signaling server for CallLink (Express + Socket.IO)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "restart": "bash restart.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

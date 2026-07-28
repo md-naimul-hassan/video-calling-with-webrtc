@@ -1,19 +1,17 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 
 typedef SignalingMessageHandler = void Function(Map<String, dynamic> message);
 
-/// WebSocket signaling client for exchanging offers, answers, and ICE candidates.
+/// Socket.IO signaling client for exchanging offers, answers, and ICE candidates.
 class SignalingService {
   SignalingService({required this.serverUrl});
 
   final String serverUrl;
 
-  WebSocketChannel? _channel;
-  StreamSubscription? _subscription;
+  io.Socket? _socket;
   String? peerId;
   String? roomId;
 
@@ -22,39 +20,98 @@ class SignalingService {
   VoidCallback? onDisconnected;
   void Function(Object error)? onError;
 
-  bool get isConnected => _channel != null;
+  bool get isConnected => _socket?.connected ?? false;
+
+  /// Socket.IO expects http(s) URLs; convert legacy ws(s) values from the UI.
+  static String normalizeServerUrl(String url) {
+    var trimmed = url.trim();
+    if (trimmed.endsWith('/')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    if (trimmed.startsWith('ws://')) {
+      return 'http://${trimmed.substring(5)}';
+    }
+    if (trimmed.startsWith('wss://')) {
+      return 'https://${trimmed.substring(6)}';
+    }
+    return trimmed;
+  }
 
   Future<void> connect() async {
     await disconnect();
 
-    final uri = Uri.parse(serverUrl);
-    _channel = WebSocketChannel.connect(uri);
+    final url = normalizeServerUrl(serverUrl);
+    final completer = Completer<void>();
 
-    await _channel!.ready;
-
-    _subscription = _channel!.stream.listen(
-      (raw) {
-        try {
-          final data = jsonDecode(raw as String) as Map<String, dynamic>;
-          if (data['type'] == 'welcome') {
-            peerId = data['peerId'] as String?;
-          }
-          onMessage?.call(data);
-        } catch (e) {
-          onError?.call(e);
-        }
-      },
-      onDone: () {
-        onDisconnected?.call();
-        _channel = null;
-      },
-      onError: (Object error) {
-        onError?.call(error);
-        onDisconnected?.call();
-      },
+    final socket = io.io(
+      url,
+      io.OptionBuilder()
+          .setTransports(['websocket', 'polling'])
+          .disableAutoConnect()
+          .enableForceNew()
+          .disableReconnection()
+          .setTimeout(20000)
+          .build(),
     );
 
-    onConnected?.call();
+    _socket = socket;
+
+    socket.onConnect((_) {
+      debugPrint('[signaling] connected to $url as ${socket.id}');
+      onConnected?.call();
+      if (!completer.isCompleted) completer.complete();
+    });
+
+    socket.onConnectError((error) {
+      final message = '${_formatSocketError(error)} (url: $url)';
+      debugPrint('[signaling] connect_error: $message');
+      onError?.call(message);
+      if (!completer.isCompleted) {
+        completer.completeError(message);
+      }
+    });
+
+    socket.onDisconnect((reason) {
+      debugPrint('[signaling] disconnected: $reason');
+      onDisconnected?.call();
+    });
+
+    socket.onError((error) {
+      debugPrint('[signaling] error: $error');
+      onError?.call('${_formatSocketError(error)} (url: $url)');
+    });
+
+    socket.on('signal', (data) {
+      try {
+        final message = _asStringKeyedMap(data);
+        if (message == null) return;
+        if (message['type'] == 'welcome') {
+          peerId = message['peerId'] as String?;
+          debugPrint('[signaling] welcome peerId=$peerId');
+        }
+        onMessage?.call(message);
+      } catch (e) {
+        onError?.call(e);
+      }
+    });
+
+    socket.connect();
+
+    try {
+      await completer.future.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          throw TimeoutException(
+            'Socket.IO timed out (url: $url). '
+            'Use http://127.0.0.1:3000 on simulator, '
+            'or http://MAC_LAN_IP:3000 on a real iPhone.',
+          );
+        },
+      );
+    } catch (e) {
+      await disconnect();
+      rethrow;
+    }
   }
 
   void joinRoom(String room) {
@@ -108,17 +165,35 @@ class SignalingService {
   }
 
   void _send(Map<String, dynamic> message) {
-    final channel = _channel;
-    if (channel == null) return;
-    channel.sink.add(jsonEncode(message));
+    final socket = _socket;
+    if (socket == null || !socket.connected) {
+      debugPrint('[signaling] drop ${message['type']} — not connected');
+      return;
+    }
+    socket.emit('signal', message);
+  }
+
+  Map<String, dynamic>? _asStringKeyedMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) {
+      return data.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
+  }
+
+  String _formatSocketError(dynamic error) {
+    final text = error?.toString() ?? 'unknown socket error';
+    if (text.contains('parser error')) {
+      return 'Socket.IO parser error — restart server with: npm run restart';
+    }
+    return text;
   }
 
   Future<void> disconnect() async {
     leaveRoom();
-    await _subscription?.cancel();
-    _subscription = null;
-    await _channel?.sink.close();
-    _channel = null;
+    final socket = _socket;
+    _socket = null;
     peerId = null;
+    socket?.dispose();
   }
 }

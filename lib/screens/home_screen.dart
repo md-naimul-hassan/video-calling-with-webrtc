@@ -188,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _Field(
                       controller: _serverController,
                       label: 'Signaling server',
-                      hint: 'ws://192.168.x.x:8080',
+                      hint: 'http://127.0.0.1:3000',
                       icon: Icons.dns_outlined,
                     ),
                     const SizedBox(height: 28),
@@ -239,8 +239,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 28),
                     Text(
-                      'Run the signaling server on your computer, then use '
-                      'that machine\'s LAN IP on physical devices.',
+                      'Server must show "Socket.IO endpoint". '
+                      'Simulator: http://127.0.0.1:3000 — '
+                      'real iPhone: http://MAC_LAN_IP:3000',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
