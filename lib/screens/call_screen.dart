@@ -1,3 +1,4 @@
+import 'package:first_project/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -10,13 +11,11 @@ class CallScreen extends StatefulWidget {
     super.key,
     required this.displayName,
     required this.roomId,
-    required this.serverUrl,
     required this.isCaller,
   });
 
   final String displayName;
   final String roomId;
-  final String serverUrl;
   final bool isCaller;
 
   @override
@@ -32,7 +31,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
-    _signaling = SignalingService(serverUrl: widget.serverUrl);
+    _signaling = SignalingService(serverUrl: AppConfig.socketUrl);
     _webrtc = WebRTCService(signaling: _signaling);
     _webrtc.onStateChanged = () {
       if (mounted) setState(() {});

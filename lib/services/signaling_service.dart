@@ -22,29 +22,13 @@ class SignalingService {
 
   bool get isConnected => _socket?.connected ?? false;
 
-  /// Socket.IO expects http(s) URLs; convert legacy ws(s) values from the UI.
-  static String normalizeServerUrl(String url) {
-    var trimmed = url.trim();
-    if (trimmed.endsWith('/')) {
-      trimmed = trimmed.substring(0, trimmed.length - 1);
-    }
-    if (trimmed.startsWith('ws://')) {
-      return 'http://${trimmed.substring(5)}';
-    }
-    if (trimmed.startsWith('wss://')) {
-      return 'https://${trimmed.substring(6)}';
-    }
-    return trimmed;
-  }
-
   Future<void> connect() async {
     await disconnect();
 
-    final url = normalizeServerUrl(serverUrl);
     final completer = Completer<void>();
 
     final socket = io.io(
-      url,
+      serverUrl,
       io.OptionBuilder()
           .setTransports(['websocket', 'polling'])
           .disableAutoConnect()
@@ -57,13 +41,13 @@ class SignalingService {
     _socket = socket;
 
     socket.onConnect((_) {
-      debugPrint('[signaling] connected to $url as ${socket.id}');
+      debugPrint('[signaling] connected to $serverUrl as ${socket.id}');
       onConnected?.call();
       if (!completer.isCompleted) completer.complete();
     });
 
     socket.onConnectError((error) {
-      final message = '${_formatSocketError(error)} (url: $url)';
+      final message = '${_formatSocketError(error)} (url: $serverUrl)';
       debugPrint('[signaling] connect_error: $message');
       onError?.call(message);
       if (!completer.isCompleted) {
@@ -78,7 +62,7 @@ class SignalingService {
 
     socket.onError((error) {
       debugPrint('[signaling] error: $error');
-      onError?.call('${_formatSocketError(error)} (url: $url)');
+      onError?.call('${_formatSocketError(error)} (url: $serverUrl)');
     });
 
     socket.on('signal', (data) {
@@ -102,7 +86,7 @@ class SignalingService {
         const Duration(seconds: 20),
         onTimeout: () {
           throw TimeoutException(
-            'Socket.IO timed out (url: $url). '
+            'Socket.IO timed out (url: $serverUrl). '
             'Use http://127.0.0.1:3000 on simulator, '
             'or http://MAC_LAN_IP:3000 on a real iPhone.',
           );
@@ -114,53 +98,53 @@ class SignalingService {
     }
   }
 
+  void registerUser(String displayName) {
+    _send({'type': 'register', 'displayName': displayName});
+  }
+
+  void callUser(String peerId) {
+    _send({'type': 'call-user', 'to': peerId});
+  }
+
+  void acceptCall(String callId) {
+    _send({'type': 'accept-call', 'callId': callId});
+  }
+
+  void rejectCall(String callId) {
+    _send({'type': 'reject-call', 'callId': callId});
+  }
+
+  void cancelCall(String callId) {
+    _send({'type': 'cancel-call', 'callId': callId});
+  }
+
+  void sendChatMessage({required String to, required String text}) {
+    _send({'type': 'chat-message', 'to': to, 'text': text});
+  }
+
   void joinRoom(String room) {
     roomId = room;
-    _send({
-      'type': 'join',
-      'roomId': room,
-    });
+    _send({'type': 'join', 'roomId': room});
   }
 
-  void sendOffer({
-    required String to,
-    required Map<String, dynamic> sdp,
-  }) {
-    _send({
-      'type': 'offer',
-      'to': to,
-      'sdp': sdp,
-    });
+  void sendOffer({required String to, required Map<String, dynamic> sdp}) {
+    _send({'type': 'offer', 'to': to, 'sdp': sdp});
   }
 
-  void sendAnswer({
-    required String to,
-    required Map<String, dynamic> sdp,
-  }) {
-    _send({
-      'type': 'answer',
-      'to': to,
-      'sdp': sdp,
-    });
+  void sendAnswer({required String to, required Map<String, dynamic> sdp}) {
+    _send({'type': 'answer', 'to': to, 'sdp': sdp});
   }
 
   void sendCandidate({
     required String to,
     required Map<String, dynamic> candidate,
   }) {
-    _send({
-      'type': 'candidate',
-      'to': to,
-      'candidate': candidate,
-    });
+    _send({'type': 'candidate', 'to': to, 'candidate': candidate});
   }
 
   void leaveRoom() {
     if (roomId == null) return;
-    _send({
-      'type': 'leave',
-      'roomId': roomId,
-    });
+    _send({'type': 'leave', 'roomId': roomId});
     roomId = null;
   }
 

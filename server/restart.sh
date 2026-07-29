@@ -15,5 +15,5 @@ if command -v lsof >/dev/null 2>&1; then
 fi
 
 cd "$ROOT"
-echo "Starting Socket.IO signaling server on $PORT..."
-exec env PORT="$PORT" node src/index.js
+echo "Starting CallLink signaling server on $PORT..."
+exec env PORT="$PORT" npm run dev

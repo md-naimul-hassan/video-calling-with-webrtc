@@ -3,8 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
-
-import '../config/app_config.dart';
 import 'call_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -17,9 +15,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _nameController = TextEditingController();
   final _roomController = TextEditingController();
-  final _serverController = TextEditingController(
-    text: AppConfig.signalingServerUrl,
-  );
 
   bool _isBusy = false;
 
@@ -27,7 +22,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _nameController.dispose();
     _roomController.dispose();
-    _serverController.dispose();
     super.dispose();
   }
 
@@ -38,10 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<bool> _ensurePermissions() async {
-    final statuses = await [
-      Permission.camera,
-      Permission.microphone,
-    ].request();
+    final statuses = await [Permission.camera, Permission.microphone].request();
 
     final cameraGranted = statuses[Permission.camera]?.isGranted ?? false;
     final micGranted = statuses[Permission.microphone]?.isGranted ?? false;
@@ -62,9 +53,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _startCall({required bool createRoom}) async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter your display name.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter your display name.')));
       return;
     }
 
@@ -75,14 +66,6 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (roomId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a room code to join.')),
-      );
-      return;
-    }
-
-    final serverUrl = _serverController.text.trim();
-    if (serverUrl.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a signaling server URL.')),
       );
       return;
     }
@@ -101,12 +84,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CallScreen(
-          displayName: name,
-          roomId: roomId,
-          serverUrl: serverUrl,
-          isCaller: createRoom,
-        ),
+        builder: (_) =>
+            CallScreen(displayName: name, roomId: roomId, isCaller: createRoom),
       ),
     );
   }
@@ -121,11 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0B1C24),
-              Color(0xFF12313A),
-              Color(0xFF0A1620),
-            ],
+            colors: [Color(0xFF0B1C24), Color(0xFF12313A), Color(0xFF0A1620)],
           ),
         ),
         child: SafeArea(
@@ -184,13 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         LengthLimitingTextInputFormatter(6),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    _Field(
-                      controller: _serverController,
-                      label: 'Signaling server',
-                      hint: 'http://127.0.0.1:3000',
-                      icon: Icons.dns_outlined,
-                    ),
+
                     const SizedBox(height: 28),
                     FilledButton.icon(
                       onPressed: _isBusy
@@ -298,9 +267,7 @@ class _Field extends StatelessWidget {
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(
-              color: Colors.white.withValues(alpha: 0.35),
-            ),
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.35)),
             prefixIcon: Icon(icon, color: const Color(0xFF2DD4BF)),
             filled: true,
             fillColor: Colors.white.withValues(alpha: 0.06),
